@@ -40,55 +40,11 @@ while ($order = $check_room->fetch_assoc()) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="nav.css">
-    <style>
-        body { background-color: #f8f9fa; font-family: 'Inter', sans-serif; }
-        .profile-card { border: none; border-radius: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-        .avatar-circle { width: 100px; height: 100px; background: #e9ecef; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; }
-        .nav-status { background: #f1f3f5; border-radius: 12px; padding: 5px; border: none; }
-        .nav-status .nav-link { border: none; border-radius: 10px; color: #6c757d; font-weight: 500; transition: 0.3s; padding: 10px 20px; }
-        .nav-status .nav-link.active { background: #fff; color: #000; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-        .booking-item { border: 1px solid #edf2f7; border-radius: 12px; padding: 20px; margin-bottom: 15px; background: #fff; transition: 0.2s; }
-        .booking-item:hover { border-color: #cbd5e0; }
-        .status-badge { font-size: 0.75rem; font-weight: 600; padding: 4px 12px; border-radius: 8px; }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-
-<div class="navbar">
-
-    <div class="nav-left">
-        <h2>Soda Hotel</h2>
-    </div>
-
-    <div class="nav-right">
-        <a href="main.php">Home</a>
-        <span>|</span>
-        <a href="cart.php">Hotel</a>
-
-        <div class="auth-buttons">
-        <?php if(isset($_SESSION['Username'])): ?>
-
-           <a href="#"> <span>👤 <?= e((string)($_SESSION['Username'])) ?></span></a>
-            <a href="logout.php">
-                <button class="register-btn">Logout</button>
-            </a>
-
-        <?php else: ?>
-
-            <a href="loginhotel.php">
-                <button class="login-btn">Login</button>
-            </a>
-
-            <a href="register.php">
-                <button class="register-btn">Register</button>
-            </a>
-
-        <?php endif; ?>
-        </div>
-
-    </div>
-</div>
-
+<body class="bs">
+<?php $navActive=''; include __DIR__.'/partials/nav.php'; ?>
 <div class="container py-4">
     <div class="row">
         <div class="col-md-4">
@@ -223,6 +179,7 @@ while ($order = $check_room->fetch_assoc()) {
         <?php endif; ?>
 </div>
 
+</div></div></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

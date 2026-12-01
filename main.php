@@ -36,121 +36,39 @@ $catStmt->execute();
 $catQuery = $catStmt->get_result();
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Soda Hotel - Search</title>
-    <link rel="stylesheet" href="index.css">
-</head>
-<body>
-
-<div class="navbar">
-    <div class="nav-left">
-        <h2>Soda Hotel</h2>
-    </div>
-    <div class="nav-right">
-        <a href="main.php">Home</a>
-        <span>|</span>
-        <a href="cart.php">Hotel</a>
-        <div class="auth-buttons">
-            <?php if(isset($_SESSION['Username'])): ?>
-                <a href="profile.php"><span>👤 <?= htmlspecialchars($_SESSION['Username']); ?></span></a>
-                <a href="logout.php"><button class="register-btn">Logout</button></a>
-            <?php else: ?>
-                <a href="loginhotel.php"><button class="login-btn">Login</button></a>
-                <a href="register.php"><button class="register-btn">Register</button></a>
-            <?php endif; ?>
-        </div>
-    </div>
-</div>
-
+<?php $pageTitle='Rooms'; $navActive='rooms'; include __DIR__.'/partials/head.php'; ?>
+<main class="wrap">
+<div class="page-head"><h1>Find your room</h1><p class="muted">Search by name or number of guests, then filter by style and price.</p></div>
 <form method="GET" action="main.php">
-    <div class="search-box">
-        <div class="search-item">
-            <label>Destination</label>
-            <input type="text" name="destination" placeholder="Where are you going?" value="<?= htmlspecialchars($destination) ?>">
-        </div>
-        <div class="search-item">
-            <label>Guests</label>
-            <input type="number" name="guests" placeholder="Guests" value="<?= e((string)($guests > 0 ? $guests : '')) ?>">
-        </div>
-        <button type="submit" class="search-btn">Search Hotels</button>
+  <div class="search">
+    <label>Destination<input type="text" name="destination" placeholder="Where are you going?" value="<?= e($destination) ?>"></label>
+    <label>Guests<input type="number" name="guests" min="1" placeholder="Any" value="<?= e((string)($guests > 0 ? $guests : '')) ?>"></label>
+    <button type="submit" class="btn">Search</button>
+  </div>
+  <div class="refine">
+    <div class="chips" role="radiogroup" aria-label="Room style"><?php
+$all_checked = (strtolower($category)==='all') ? 'checked' : '';
+echo "<label class='chip'><input type='radio' name='category' value='All' $all_checked onchange='this.form.submit()'><span>All</span></label>";
+if ($catQuery) { while($cr = $catQuery->fetch_assoc()) { $cn = $cr['roomstyle']; if (empty($cn)) continue;
+  $ck = (strtolower($category)===strtolower($cn)) ? 'checked' : '';
+  echo "<label class='chip'><input type='radio' name='category' value='".e($cn)."' $ck onchange='this.form.submit()'><span>".e(ucfirst($cn))."</span></label>"; } }
+?></div>
+    <label class="price-f">Up to ฿<span id="pv"><?= e((string)$price_limit) ?></span>
+      <input type="range" name="price" min="0" max="2000" step="100" value="<?= e((string)$price_limit) ?>" oninput="pv.textContent=this.value" onchange="this.form.submit()"></label>
+  </div>
+</form>
+<div class="grid">
+<?php if($dbQuery->num_rows() > 0): while($row = $dbQuery->fetch_assoc()): $rid = e(rawurlencode((string)$row['roomid'])); ?>
+  <article class="room">
+    <a href="detail.php?id=<?= $rid ?>"><img class="room-img" src="<?= e((string)$row['picture']) ?>" alt="<?= e((string)$row['name']) ?>" loading="lazy" onerror="this.src='images/placeholder.svg'"></a>
+    <div class="room-body">
+      <div class="row"><h2><a href="detail.php?id=<?= $rid ?>"><?= e((string)$row['name']) ?></a></h2><span class="rate">★ <?= e((string)$row['star']) ?></span></div>
+      <p class="meta"><?= e(ucfirst((string)$row['roomstyle'])) ?> · Floor <?= e((string)$row['floor']) ?> · Up to <?= e((string)$row['countuser']) ?> guests</p>
+      <div class="row"><div class="price"><strong>฿<?= e(number_format($row['price'])) ?></strong> / night</div><a href="booking.php?id=<?= $rid ?>" class="btn sm">Book</a></div>
+      <p class="muted small" style="margin:0"><?= e((string)$row['countroom']) ?> rooms left</p>
     </div>
-
-    <div class="main-layout">
-        <div class="sidebar">
-            <h2 class="filter-title">⚙ Filters</h2>
-            
-            <div class="filter-section">
-                <h3>Price Range</h3>
-                <input type="range" name="price" min="0" max="2000" step="100" value="<?= e((string)($price_limit)) ?>" id="priceRange" onchange="this.form.submit()">
-                <div class="price-values">
-                    <span>$0</span>
-                    <span>$<?= e((string)($price_limit)) ?></span>
-                </div>
-            </div>
-
-            <div class="filter-section">
-                <h3>Category</h3>
-                <?php
-                // แนะนำให้ดึง Category จากฐานข้อมูลโดยตรงเพื่อให้ตรงกับห้องที่มีอยู่จริง
-                $cat_query = $catQuery;
-                
-                // แสดงปุ่ม All ก่อน
-                $all_checked = ($category == 'All') ? 'checked' : '';
-                echo "<label class='radio-item'><input type='radio' name='category' value='All' $all_checked onchange='this.form.submit()'> All</label>";
-
-                if ($cat_query) {
-                    while($cat_row = $cat_query->fetch_assoc()) {
-                        $cat_name = $cat_row['roomstyle'];
-                        if(empty($cat_name)) continue;
-                        
-                        $checked = (strtolower($category) == strtolower($cat_name)) ? 'checked' : '';
-                        echo "<label class='radio-item'>";
-                        echo "<input type='radio' name='category' value='".htmlspecialchars($cat_name)."' $checked onchange='this.form.submit()'>";
-                        echo " " . ucfirst(htmlspecialchars($cat_name));
-                        echo "</label>";
-                    }
-                }
-                ?>
-            </div>
-        </div>
-</form> <div class="hotel-list"> 
-        <?php if($dbQuery->num_rows() > 0): ?>
-            <?php while($row = $dbQuery->fetch_assoc()): ?>  
-                <div class="hotel-card">
-                    <img src="<?php echo htmlspecialchars($row['picture']); ?>" class="hotel-img">
-                    <div class="hotel-content">
-                        <div class='card'>
-                            <div class="hotel-header">
-                                <a href="detail.php?id=<?= e(rawurlencode((string)$row['roomid'])) ?>">
-                                    <h3><?php echo htmlspecialchars($row['name']); ?></h3>
-                                </a>
-                                <span class="badge">⭐ <?= e((string)($row['star'])) ?></span>
-                            </div>
-                            <p><strong>Style:</strong> <?php echo ucfirst(htmlspecialchars($row['roomstyle'])); ?> | <strong>Floor:</strong> <?= e((string)($row['floor'])) ?></p>
-                            <p>For <?= e((string)($row['countuser'])) ?> Guests</p>
-                            
-                            <p>Available Rooms: <?= e((string)($row['countroom'])) ?></p>
-                            <div class="price">฿<?= e((string)(number_format($row['price']))) ?> /night</div>
-                        </div>
-                        <div style="text-align:right;">
-                            <a href="booking.php?id=<?= e(rawurlencode((string)$row['roomid'])) ?>" class="btn">Book Now</a>
-                        </div>
-                    </div>
-                </div>
-            <?php endwhile; ?>
-        <?php else: ?>
-            <div style="padding: 20px; text-align: center; width: 100%;">
-                <h3>❌ ไม่พบห้องพักที่ตรงตามเงื่อนไข</h3>
-                <p>ลองปรับราคาหรือเปลี่ยนประเภทห้องดูนะครับ</p>
-                <a href="main.php" class="btn" style="display:inline-block; margin-top:10px; background:#444;">ล้างตัวกรองทั้งหมด</a>
-            </div>
-        <?php endif; ?>
-    </div>
-</div>
-
-</body>
-</html>
+  </article>
+<?php endwhile; else: ?>
+  <div class="empty"><h2>ไม่พบห้องพักที่ตรงตามเงื่อนไข</h2><p class="muted">ลองปรับราคาหรือเปลี่ยนประเภทห้องดูนะครับ</p><a href="main.php" class="btn ghost">ล้างตัวกรองทั้งหมด</a></div>
+<?php endif; ?>
+</div></main></body></html>

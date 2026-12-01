@@ -42,16 +42,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
     <title>Payment Selection</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <style>
-        body { background-color: #f8f9fa; }
-        .payment-card { border-radius: 20px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
-        .method-option { border: 2px solid #eee; border-radius: 15px; cursor: pointer; transition: 0.3s; padding: 20px; }
-        .method-option:hover { border-color: #000; background-color: #fdfdfd; }
-        .form-check-input:checked + .method-option { border-color: #000; background-color: #f8f9fa; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
-        .qr-mock { width: 180px; height: 180px; background: #fff; border: 1px solid #eee; padding: 10px; margin: 15px auto; }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="bs">
+<?php $navActive=''; include __DIR__.'/partials/nav.php'; ?>
 <div class="container py-5">
     <div class="card payment-card mx-auto p-4 p-md-5" style="max-width: 700px;">
         <h3 class="fw-bold mb-4 text-center">Checkout</h3>
@@ -59,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
         <div class="bg-light p-3 rounded-3 mb-4">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="text-muted">Total Amount</span>
-                <h3 class="fw-bold mb-0 text-dark">$<?php echo number_format($total_price, 2); ?></h3>
+                <h3 class="fw-bold mb-0 text-dark">฿<?php echo number_format($total_price, 2); ?></h3>
             </div>
         </div>
 
@@ -95,4 +90,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
             <button type="submit" name="confirm_payment" class="btn btn-dark w-100 py-3 rounded-3 fw-bold mt-5 shadow">
                 Confirm & Pay Now
             </button>
-            <a href="cart.php" class="btn btn-link w-100 text-muted text-decoration-none
+            <a href="cart.php" class="btn btn-link w-100 text-muted text-decoration-none mt-2">Back to cart</a>
+        </form>
+    </div>
+</div>
+<script>
+const qr=document.getElementById('qrSection');
+document.querySelectorAll('input[name="pay_method"]').forEach(r=>r.addEventListener('change',()=>qr.classList.toggle('d-none',r.value!=='QR Payment'||!r.checked)));
+</script>
+</body>
+</html>
