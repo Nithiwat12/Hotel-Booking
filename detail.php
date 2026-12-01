@@ -9,54 +9,18 @@ $row = $stmt->get_result()->fetch_assoc();
 if (!$row) { http_response_code(404); exit('ไม่พบข้อมูลโรงแรมที่คุณต้องการ'); }
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Detail - <?= e((string)($row['name'])) ?></title>
-    <link rel="stylesheet" href="main.css"> <style>
-        .detail-container { max-width: 800px; margin: 50px auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
-        .detail-img { width: 100%; height: 400px; object-fit: cover; border-radius: 8px; }
-        .detail-info { margin-top: 20px; }
-        .price-tag { font-size: 24px; color: #e67e22; font-weight: bold; }
-        .back-btn { display: inline-block; margin-bottom: 20px; text-decoration: none; color: #3498db; }
-    </style>
-</head>
-<body>
-
-<div class="detail-container">
-    <a href="main.php" class="back-btn">← Back to Home</a>
-    
-    <img src="<?= e((string)($row['picture'])) ?>" class="detail-img" alt="Hotel Image">
-
-    <div class="detail-info">
-        <h1><?= e((string)($row['name'])) ?> <span style="font-size: 18px;">⭐ <?= e((string)($row['star'])) ?></span></h1>
-        <hr>
-        
-        <h3>Room Details</h3>
-        <p><strong>Style:</strong> <?= e((string)(ucfirst($row['roomstyle']))) ?></p>
-        <p><strong>Floor:</strong> <?= e((string)($row['floor'])) ?></p>
-        <p><strong>Capacity:</strong> Up to <?= e((string)($row['countuser'])) ?> Guests</p>
-        
-        <div style="background: #f9f9f9; padding: 15px; border-radius: 5px; margin: 20px 0;">
-            <h4>Description</h4>
-            <p><?= e((string)($row['roomdetail'])) ?></p>
-        </div>
-
-        <div class="price-tag">
-            Price: $<?= e((string)($row['price'])) ?> / night
-        </div>
-        
-        <p>Available: <?= e((string)($row['countroom'])) ?> rooms left</p>
-
-        <div style="margin-top: 30px;">
-            <a href="booking.php?id=<?= e(rawurlencode((string)$row['roomid'])) ?>" 
-               style="background-color: #27ae60; color: white; padding: 10px 25px; text-decoration: none; border-radius: 5px;">
-               Confirm Booking Now
-            </a>
-        </div>
-    </div>
+<?php $pageTitle=(string)$row['name']; include __DIR__.'/partials/head.php'; ?>
+<main class="wrap">
+<a class="back" href="main.php">← Back to rooms</a>
+<div class="detail">
+  <img class="detail-img" src="<?= e((string)$row['picture']) ?>" alt="<?= e((string)$row['name']) ?>" onerror="this.src='images/placeholder.svg'">
+  <aside class="panel">
+    <h1><?= e((string)$row['name']) ?></h1>
+    <p class="rate" style="margin:6px 0 0">★ <?= e((string)$row['star']) ?></p>
+    <dl><dt>Style</dt><dd><?= e(ucfirst((string)$row['roomstyle'])) ?></dd><dt>Floor</dt><dd><?= e((string)$row['floor']) ?></dd><dt>Capacity</dt><dd>Up to <?= e((string)$row['countuser']) ?> guests</dd><dt>Available</dt><dd><?= e((string)$row['countroom']) ?> rooms</dd></dl>
+    <p class="price" style="margin:0 0 16px"><strong>฿<?= e(number_format((float)$row['price'])) ?></strong> / night</p>
+    <a class="btn block" href="booking.php?id=<?= e(rawurlencode((string)$row['roomid'])) ?>">Book this room</a>
+  </aside>
 </div>
-
-</body>
-</html>
+<section style="max-width:62ch;margin-top:8px"><h2 style="font-size:1.1rem;margin-bottom:8px">About this room</h2><p class="muted"><?= e((string)$row['roomdetail']) ?></p></section>
+</main></body></html>

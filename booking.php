@@ -30,17 +30,11 @@ if ((int)$rs['countroom'] <= 0) {
     <title>Complete Your Booking</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <style>
-        body { background-color: #f4f7f9; font-family: 'Segoe UI', sans-serif; }
-        .booking-card { border-radius: 20px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
-        .form-control, .form-select { border: none; background-color: #f0f2f5; padding: 12px 15px; border-radius: 10px; }
-        .form-label { font-weight: 600; font-size: 0.9rem; color: #444; margin-top: 10px; }
-        .section-title { font-weight: 700; margin-top: 25px; margin-bottom: 15px; }
-        .btn-add-cart { background-color: #6c757d; color: white; border: none; padding: 12px; border-radius: 10px; transition: 0.3s; }
-        .btn-add-cart:hover { background-color: #495057; }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="bs">
+<?php $navActive=''; include __DIR__.'/partials/nav.php'; ?>
 <div class="container py-5">
     <div class="card booking-card mx-auto p-4 p-md-5" style="max-width: 850px;">
         <h3 class="fw-bold mb-1">Complete Your Booking</h3>
@@ -102,5 +96,9 @@ if ((int)$rs['countroom'] <= 0) {
         </form>
     </div>
 </div>
+<script>
+const ci=document.querySelector('[name=check_in]'),co=document.querySelector('[name=check_out]'),t=new Date().toISOString().slice(0,10);
+ci.min=t;co.min=t;ci.addEventListener('change',()=>{const d=new Date(ci.value);d.setDate(d.getDate()+1);co.min=d.toISOString().slice(0,10);if(co.value<=ci.value)co.value=''});
+</script>
 </body>
 </html>

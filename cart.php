@@ -64,54 +64,11 @@ if (isset($_GET['remove'])) {
     <link rel="stylesheet" href="nav.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <style>
-        body { background-color: #f4f7f9; }
-        .cart-item-card { border-radius: 15px; border: none; transition: 0.3s; }
-        .badge-unpaid { background-color: #f8f9fa; color: #333; border: 1px solid #ddd; font-weight: 500; }
-        .summary-card { border-radius: 20px; border: none; position: sticky; top: 20px; }
-        .hotel-thumb { width: 140px; height: 110px; object-fit: cover; border-radius: 12px; }
-        .btn-pay { background-color: #000; color: #fff; border-radius: 10px; padding: 12px; }
-        .btn-pay:hover { background-color: #222; color: #fff; }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
- <div class="navbar">
-
-    <div class="nav-left">
-        <h2>Soda Hotel</h2>
-    </div>
-
-    <div class="nav-right">
-        <a href="main.php">Home</a>
-        <span>|</span>
-        <a href="#">Hotel</a>
-
-        <div class="auth-buttons">
-        <?php if(isset($_SESSION['Username'])): ?>
-
-           <a href="profile.php"> <span>👤 <?= e((string)($_SESSION['Username'])) ?></span></a>
-            <a href="logout.php">
-                <button class="register-btn">Logout</button>
-            </a>
-
-        <?php else: ?>
-
-            <a href="loginhotel.php">
-                <button class="login-btn">Login</button>
-            </a>
-
-            <a href="register.php">
-                <button class="register-btn">Register</button>
-            </a>
-
-        <?php endif; ?>
-        </div>
-
-    </div>
-</div>
-
-
-
+<body class="bs">
+<?php $navActive='cart'; include __DIR__.'/partials/nav.php'; ?>
 <div class="container py-5">
     <div class="row">
         <div class="col-lg-8">
@@ -186,7 +143,7 @@ if (isset($_GET['remove'])) {
                     <h5 class="fw-bold mb-0">Total Price</h5>
                     <h4 class="fw-bold mb-0">฿<?= e((string)(number_format($total, 2))) ?></h4>
                 </div>
-                <a href="payment.php" class="btn btn-pay w-100 fw-bold mb-3">Pay All Unpaid ($<?= e((string)(number_format($total, 2))) ?>)</a>
+                <a href="payment.php" class="btn btn-pay w-100 fw-bold mb-3">Pay All Unpaid (฿<?= e((string)(number_format($total, 2))) ?>)</a>
                 <p class="text-center small text-muted">Or pay items individually</p>
                 <a href="main.php" class="btn btn-outline-secondary w-100 py-2 border-0">Continue Shopping</a>
             </div>
