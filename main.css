@@ -1,0 +1,8 @@
+/* Styles for detail.php (the original repo referenced main.css but never shipped it) */
+body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; }
+.detail-container { max-width: 860px; margin: 30px auto; padding: 0 16px; }
+.back-btn { display: inline-block; margin-bottom: 14px; color: #333; text-decoration: none; font-weight: bold; }
+.back-btn:hover { color: #ff7a00; }
+.detail-img { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; background: #ddd; }
+.detail-info { background: #fff; margin-top: 16px; padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.price-tag { font-size: 22px; font-weight: bold; color: #ff7a00; margin: 12px 0; }
