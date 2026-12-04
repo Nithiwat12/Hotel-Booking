@@ -1,29 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Soda Hotel - PostgreSQL / Neon database bootstrap.
- *
- * Database:
- *   - Neon PostgreSQL via DATABASE_URL
- *   - Optional PG_* variables for local PostgreSQL
- *
- * Runtime:
- *   - XAMPP Apache + PHP
- *   - PDO PostgreSQL
- */
-
-
-/* =========================================================
- * SESSION
- * ========================================================= */
-
 if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
         'httponly' => true,
         'samesite' => 'Lax',
-        // Behind a reverse proxy (Render, Railway, ...) TLS ends at the proxy,
-        // so PHP only sees plain HTTP plus an X-Forwarded-Proto header.
+
         'secure'   => (
             (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
             strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
@@ -33,11 +15,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-
-/* =========================================================
- * ENVIRONMENT
- * ========================================================= */
-
 function env(string $key, ?string $default = null): ?string
 {
     $value = getenv($key);
@@ -45,20 +22,11 @@ function env(string $key, ?string $default = null): ?string
     return $value === false ? $default : $value;
 }
 
-
-/**
- * True only when APP_DEBUG is explicitly enabled (defaults to OFF so that a
- * missing variable on a production host never leaks internal errors).
- */
 function appDebug(): bool
 {
     return filter_var(env('APP_DEBUG', 'false'), FILTER_VALIDATE_BOOLEAN);
 }
 
-
-/**
- * Load .env file.
- */
 function loadEnvFile(string $path): void
 {
     if (!is_file($path) || !is_readable($path)) {
@@ -99,9 +67,6 @@ function loadEnvFile(string $path): void
             continue;
         }
 
-        /*
-         * Remove surrounding quotes.
-         */
         if (
             strlen($value) >= 2 &&
             (
@@ -112,26 +77,14 @@ function loadEnvFile(string $path): void
             $value = substr($value, 1, -1);
         }
 
-        /*
-         * Do not overwrite an existing environment variable.
-         */
         if (getenv($key) === false) {
             putenv($key . '=' . $value);
         }
     }
 }
 
-
-/*
- * Load:
- *
- * C:\xampp\htdocs\hotel\.env
- */
 loadEnvFile(__DIR__ . DIRECTORY_SEPARATOR . '.env');
 
-/*
- * Never print PHP errors to visitors in production; log them instead.
- */
 ini_set('display_errors', appDebug() ? '1' : '0');
 ini_set('log_errors', '1');
 
@@ -149,24 +102,6 @@ set_exception_handler(function (Throwable $e): void {
     );
 });
 
-/* =========================================================
- * DATABASE
- * ========================================================= */
-
-/**
- * Build PDO connection information.
- *
- * Priority:
- *
- * 1. DATABASE_URL
- * 2. PG_* variables
- *
- * Neon:
- * Older libpq versions may not support Neon SNI.
- * Therefore the Neon endpoint ID is passed through:
- *
- * options=endpoint%3D<endpoint-id>
- */
 function isNeonHost(string $host): bool
 {
     $host = strtolower(trim($host));
@@ -174,17 +109,6 @@ function isNeonHost(string $host): bool
     return $host !== '' && str_ends_with($host, '.neon.tech');
 }
 
-
-/**
- * Extract the Neon compute endpoint id from the hostname.
- *
- * Examples:
- *   ep-cool-darkness-123456.ap-southeast-1.aws.neon.tech
- *   ep-cool-darkness-123456-pooler.ap-southeast-1.aws.neon.tech
- *
- * Both become:
- *   ep-cool-darkness-123456
- */
 function neonEndpointIdFromHost(string $host): ?string
 {
     if (!isNeonHost($host)) {
@@ -205,16 +129,6 @@ function neonEndpointIdFromHost(string $host): ?string
     return $endpointId;
 }
 
-
-/**
- * Neon supports an old-libpq SNI fallback in the password field:
- *
- *   endpoint=<endpoint-id>;<password>
- *
- * If a DATABASE_URL already contains this legacy prefix, strip it here so
- * the first connection attempt can still use normal SNI/SCRAM on modern
- * clients. The prefix is added back only when Neon reports the SNI error.
- */
 function stripNeonEndpointPasswordPrefix(string $password): string
 {
     return preg_replace(
@@ -225,7 +139,6 @@ function stripNeonEndpointPasswordPrefix(string $password): string
     ) ?? $password;
 }
 
-
 function withNeonEndpointPassword(
     string $endpointId,
     string $password
@@ -233,24 +146,9 @@ function withNeonEndpointPassword(
     return 'endpoint=' . $endpointId . ';' . $password;
 }
 
-
-/**
- * Build PDO connection information.
- *
- * Returns:
- *   [dsn, username, password, neonEndpointId|null]
- *
- * Priority:
- *   1. DATABASE_URL
- *   2. PG_* variables
- */
 function buildPdoDsn(): array
 {
     $databaseUrl = env('DATABASE_URL');
-
-    /* =====================================================
-     * DATABASE_URL (Neon / hosted PostgreSQL)
-     * ===================================================== */
 
     if ($databaseUrl !== null && trim($databaseUrl) !== '') {
         $databaseUrl = trim($databaseUrl);
@@ -290,13 +188,10 @@ function buildPdoDsn(): array
 
         $endpointId = neonEndpointIdFromHost($host);
 
-        // Normalize old password-field workarounds so we can try modern SNI first.
         if ($endpointId !== null) {
             $pass = stripNeonEndpointPasswordPrefix($pass);
         }
 
-        // The uploaded project still had this placeholder. Fail with a useful
-        // message instead of a confusing PostgreSQL authentication error.
         if (
             $pass === '' ||
             str_contains(strtoupper($pass), 'YOUR_PASSWORD') ||
@@ -341,10 +236,6 @@ function buildPdoDsn(): array
         ];
     }
 
-    /* =====================================================
-     * LOCAL POSTGRESQL FALLBACK
-     * ===================================================== */
-
     $host = env('PGHOST', env('DB_HOST', 'localhost'));
     $port = env('PGPORT', env('DB_PORT', '5432'));
     $db = env('PGDATABASE', env('DB_NAME', 'hotel'));
@@ -375,17 +266,11 @@ function buildPdoDsn(): array
     ];
 }
 
-
-/* =========================================================
- * DATABASE RESULT
- * ========================================================= */
-
 final class DbResult
 {
     private array $rows;
 
     private int $index = 0;
-
 
     public function __construct(PDOStatement $statement)
     {
@@ -393,7 +278,6 @@ final class DbResult
             PDO::FETCH_BOTH
         );
     }
-
 
     public function fetch_assoc(): array|false
     {
@@ -415,7 +299,6 @@ final class DbResult
         return $assoc;
     }
 
-
     public function fetch_array(): array|false
     {
         if (!isset($this->rows[$this->index])) {
@@ -425,24 +308,17 @@ final class DbResult
         return $this->rows[$this->index++];
     }
 
-
     public function num_rows(): int
     {
         return count($this->rows);
     }
 }
 
-
-/* =========================================================
- * DATABASE STATEMENT
- * ========================================================= */
-
 final class DbStatement
 {
     private PDOStatement $statement;
 
     private array $bound = [];
-
 
     public function __construct(
         PDO $pdo,
@@ -457,12 +333,6 @@ final class DbStatement
         }
     }
 
-
-    /**
-     * mysqli-style compatibility:
-     *
-     * bind_param("si", $name, $id)
-     */
     public function bind_param(
         string $types,
         &...$vars
@@ -481,18 +351,15 @@ final class DbStatement
                 default => PDO::PARAM_STR,
             };
 
-
             $this->statement->bindValue(
                 $i + 1,
                 $value,
                 $pdoType
             );
 
-
             $this->bound[$i + 1] = $value;
         }
     }
-
 
     public function execute(
         ?array $params = null
@@ -505,7 +372,6 @@ final class DbStatement
         return $this->statement->execute($params);
     }
 
-
     public function get_result(): DbResult
     {
         return new DbResult(
@@ -513,20 +379,11 @@ final class DbStatement
         );
     }
 
-
-    /**
-     * Number of rows changed by the last INSERT / UPDATE / DELETE.
-     */
     public function affected_rows(): int
     {
         return $this->statement->rowCount();
     }
 }
-
-
-/* =========================================================
- * DATABASE CONNECTION
- * ========================================================= */
 
 final class DbConnection
 {
@@ -534,12 +391,10 @@ final class DbConnection
 
     private ?string $lastError = null;
 
-
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
     }
-
 
     public function prepare(
         string $sql
@@ -550,7 +405,6 @@ final class DbConnection
             $sql
         );
     }
-
 
     public function query(
         string $sql
@@ -575,24 +429,20 @@ final class DbConnection
         }
     }
 
-
     public function begin_transaction(): bool
     {
         return $this->pdo->beginTransaction();
     }
-
 
     public function commit(): bool
     {
         return $this->pdo->commit();
     }
 
-
     public function rollback(): bool
     {
         return $this->pdo->rollBack();
     }
-
 
     public function quote(
         string $value
@@ -601,12 +451,10 @@ final class DbConnection
         return $this->pdo->quote($value);
     }
 
-
     public function error(): string
     {
         return $this->lastError ?? '';
     }
-
 
     public function pdo(): PDO
     {
@@ -614,16 +462,8 @@ final class DbConnection
     }
 }
 
-
-/* =========================================================
- * CONNECT TO DATABASE
- * ========================================================= */
-
 try {
 
-    /*
-     * Make sure PDO PostgreSQL exists.
-     */
     if (!extension_loaded('pdo_pgsql')) {
 
         throw new RuntimeException(
@@ -631,29 +471,16 @@ try {
         );
     }
 
-
-    /*
-     * Build DSN.
-     */
     [$dsn, $user, $pass, $neonEndpointId] =
         buildPdoDsn();
-
 
     $pdoOptions = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 
-        /*
-         * Keep compatibility with existing application SQL.
-         */
         PDO::ATTR_EMULATE_PREPARES => true,
     ];
 
-
-    /*
-     * First try the normal connection. On modern libpq (>= 14), SNI is
-     * supported and Neon can route the connection from the hostname.
-     */
     try {
         $pdo = new PDO(
             $dsn,
@@ -672,12 +499,6 @@ try {
             throw $firstError;
         }
 
-        /*
-         * XAMPP installations can ship an old libpq without SNI support.
-         * PDO_PGSQL does not reliably expose arbitrary URI query options,
-         * so use Neon's documented password-field fallback only after the
-         * normal connection fails specifically with the SNI error.
-         */
         $fallbackPassword = withNeonEndpointPassword(
             $neonEndpointId,
             $pass
@@ -700,10 +521,6 @@ try {
         }
     }
 
-
-    /*
-     * Database connection successful.
-     */
     $conn = new DbConnection($pdo);
 
 } catch (Throwable $e) {
@@ -728,11 +545,6 @@ try {
     );
 }
 
-
-/* =========================================================
- * LEGACY DATABASE HELPERS
- * ========================================================= */
-
 function db_query(
     DbConnection $conn,
     string $sql
@@ -741,14 +553,12 @@ function db_query(
     return $conn->query($sql);
 }
 
-
 function db_fetch_assoc(
     DbResult $result
 ): array|false {
 
     return $result->fetch_assoc();
 }
-
 
 function db_fetch_array(
     DbResult $result
@@ -757,14 +567,12 @@ function db_fetch_array(
     return $result->fetch_array();
 }
 
-
 function db_num_rows(
     DbResult $result
 ): int {
 
     return $result->num_rows();
 }
-
 
 function db_error(
     DbConnection $conn
@@ -773,17 +581,11 @@ function db_error(
     return $conn->error();
 }
 
-
 function db_escape(
     DbConnection $conn,
     string $value
 ): string {
 
-    /*
-     * Compatibility with old code.
-     *
-     * New code should use prepared statements.
-     */
     return str_replace(
         "'",
         "''",
@@ -791,17 +593,27 @@ function db_escape(
     );
 }
 
+function ensureSchema(DbConnection $conn): void
+{
+    $conn->pdo()->exec(
+        'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_name VARCHAR(100);' .
+        'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(255);' .
+        'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guests INTEGER NOT NULL DEFAULT 1;'
+    );
+}
 
-/* =========================================================
- * SESSION CART
- * ========================================================= */
+function bookingErrorMessage(Throwable $e): string
+{
+    $m = $e->getMessage();
+
+    if ($e instanceof RuntimeException) {
+        return $m;
+    }
+
+    return 'บันทึกการจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+}
 
 $_SESSION['cart'] ??= [];
-
-
-/* =========================================================
- * OUTPUT ESCAPING
- * ========================================================= */
 
 function e(
     ?string $value
@@ -814,11 +626,6 @@ function e(
     );
 }
 
-
-/* =========================================================
- * AUTHENTICATION
- * ========================================================= */
-
 function requireLogin(): void
 {
     if (empty($_SESSION['Username'])) {
@@ -830,7 +637,6 @@ function requireLogin(): void
         exit;
     }
 }
-
 
 function requireAdmin(): void
 {
@@ -847,11 +653,6 @@ function requireAdmin(): void
     }
 }
 
-
-/* =========================================================
- * CSRF
- * ========================================================= */
-
 function csrfToken(): string
 {
     if (!isset($_SESSION['csrf'])) {
@@ -865,7 +666,6 @@ function csrfToken(): string
     return $_SESSION['csrf'];
 }
 
-
 function verifyCsrf(): void
 {
     $sessionToken =
@@ -873,7 +673,6 @@ function verifyCsrf(): void
 
     $postedToken =
         $_POST['csrf'] ?? '';
-
 
     if (
         !is_string($postedToken) ||

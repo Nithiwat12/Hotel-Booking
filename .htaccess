@@ -1,7 +1,6 @@
-# Soda Hotel - Apache hardening (works on Docker, XAMPP and shared hosting)
+
 Options -Indexes
 
-# Never serve secrets, SQL dumps, docs or container files
 <FilesMatch "^(\.env.*|.*\.(sql|md|txt|log|yaml|yml)|Dockerfile|\.dockerignore|\.gitignore)$">
     Require all denied
 </FilesMatch>

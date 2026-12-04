@@ -1,4 +1,4 @@
-/* Styles for detail.php (the original repo referenced main.css but never shipped it) */
+
 body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; }
 .detail-container { max-width: 860px; margin: 30px auto; padding: 0 16px; }
 .back-btn { display: inline-block; margin-bottom: 14px; color: #333; text-decoration: none; font-weight: bold; }

@@ -49,7 +49,6 @@ font-family:Arial;
 color:white;
 }
 
-
 h2{
 color:orange;
 text-align:center;
@@ -88,7 +87,6 @@ cursor:pointer;
 button:hover{
 background:#ff6a00;
 }
-
 
 .back-btn{
     display:inline-block;

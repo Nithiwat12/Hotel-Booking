@@ -167,7 +167,7 @@ body {
     margin: 30px auto;
 }
 
-/* ===== HOTEL CARD (StayBook Style) ===== */
+
 
 .hotel-card {
     background: #fff;
@@ -186,11 +186,11 @@ body {
 }
 .hotel-list{
     display: grid;
-    grid-template-columns: repeat(2, 1fr); /* 2 คอลัมน์ */
+    grid-template-columns: repeat(2, 1fr); 
     gap: 20px;
     width: 100%;
 }
-/* ===== IMAGE ===== */
+
 
 .img-wrapper {
     position: relative;
@@ -202,7 +202,7 @@ body {
     object-fit: cover;
 }
 
-/* ===== PRICE BADGE (มุมขวาบน) ===== */
+
 
 .price-badge {
     position: absolute;
@@ -215,7 +215,7 @@ body {
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
 
-/* ===== CONTENT ===== */
+
 .hotel-content {
     padding: 22px;
     margin-top: 10px;
@@ -233,7 +233,7 @@ body {
     font-weight: 600;
 }
 
-/* ===== STAR ===== */
+
 
 .badge {
     background: #facc15;
@@ -243,7 +243,7 @@ body {
     font-weight: bold;
 }
 
-/* ===== DESCRIPTION TEXT ===== */
+
 
 .hotel-content p {
     color: #555;
@@ -251,7 +251,7 @@ body {
     margin: 6px 0;
 }
 
-/* ===== PRICE TEXT (ถ้ายังใช้ด้านล่าง) ===== */
+
 
 .price {
     font-size: 20px;
@@ -259,7 +259,7 @@ body {
     color: #2563eb;
 }
 
-/* ===== BOOK BUTTON ===== */
+
 
 .btn {
     display: inline-block;

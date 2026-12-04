@@ -2,17 +2,37 @@
 require_once __DIR__ . '/config.php';
 requireAdmin();
 
-// เปลี่ยนสถานะ = ต้องเป็น POST + CSRF เท่านั้น (เดิมเป็นลิงก์ GET ซึ่งถูกหลอกให้กดได้)
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: check_orders.php'); exit; }
 verifyCsrf();
 
 $bookingid = trim((string)($_POST['id'] ?? ''));
 if ($bookingid === '') { http_response_code(400); exit('ไม่พบ booking'); }
 
-// เช็คเอาท์ได้เฉพาะออเดอร์ที่จ่ายแล้ว (Upcoming) เท่านั้น
-$update = $conn->prepare("UPDATE orders SET paymentstatus = 'past' WHERE bookingid = ? AND paymentstatus = 'Upcoming'");
-$update->bind_param('s', $bookingid);
-$update->execute();
+$conn->begin_transaction();
+try {
+    $sel = $conn->prepare("SELECT roomid, countroom FROM orders WHERE bookingid = ? AND paymentstatus = 'Upcoming' FOR UPDATE");
+    $sel->bind_param('s', $bookingid);
+    $sel->execute();
+    $order = $sel->get_result()->fetch_assoc();
+
+    if ($order) {
+        $update = $conn->prepare("UPDATE orders SET paymentstatus = 'past' WHERE bookingid = ?");
+        $update->bind_param('s', $bookingid);
+        $update->execute();
+
+        $qty = (int)$order['countroom'];
+        $roomid = (string)$order['roomid'];
+        $restore = $conn->prepare('UPDATE room SET countroom = countroom + ? WHERE roomid = ?');
+        $restore->bind_param('is', $qty, $roomid);
+        $restore->execute();
+    }
+    $conn->commit();
+} catch (Throwable $e) {
+    try { $conn->rollback(); } catch (Throwable $r) {}
+    error_log('[hotel] checkout failed: ' . $e->getMessage());
+    http_response_code(500);
+    exit('Check-out failed.');
+}
 
 header('Location: check_orders.php');
 exit;

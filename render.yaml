@@ -3,14 +3,14 @@ services:
     name: soda-hotel
     runtime: docker
     plan: free
-    region: singapore          # close to Neon ap-southeast-1; change if your Neon region differs
+    region: singapore
     healthCheckPath: /healthz.php
     envVars:
       - key: DATABASE_URL
-        sync: false            # paste your Neon *pooled* connection string in the Render dashboard
+        sync: false
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
         value: "false"
       - key: APP_URL
-        sync: false            # e.g. https://soda-hotel.onrender.com
+        sync: false

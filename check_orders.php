@@ -107,7 +107,7 @@ while($row = $result->fetch_array()){
 
     <div class="hotelname">
     OrderID : <?= e((string)($row['bookingid'])) ?>
-    
+
     </div>
     <div class="info">
      Room ID : <?= e((string)($row['roomid'])) ?>
@@ -122,17 +122,18 @@ while($row = $result->fetch_array()){
     </div>
 
     <div class="info">
+    Guest : <?= e((string)($row['guest_name'] ?? '')) ?> (<?= e((string)($row['guest_email'] ?? '')) ?>) <br>
+    Guests : <?= e((string)($row['guests'] ?? 1)) ?> | Rooms : <?= e((string)($row['countroom'])) ?> <br>
     User : <?= e((string)($row['username'])) ?> |
     Phone : <?= e((string)($row['phone'])) ?>
     </div>
 
 </div>
 
-
 <div align="right">
 
 <div class="status">
-<?= e((string)($row['paymentstatus'])) ?>
+<?= e((string)($row['paymentstatus'])) ?> · <?= e((string)($row['payment'])) ?>
 </div>
 
 <br>
@@ -143,13 +144,19 @@ while($row = $result->fetch_array()){
 
 <br>
 
-<?php
-if($row['paymentstatus'] == "Upcoming"){
-     echo '<a class="btn" href="checkout.php?id='.rawurlencode((string)$row['bookingid']).'">
-    Check - out
-    </a>';
-}
-?>
+<?php if ($row['paymentstatus'] === 'Upcoming'): ?>
+    <form method="POST" action="checkout.php" style="display:inline">
+        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+        <input type="hidden" name="id" value="<?= e((string)$row['bookingid']) ?>">
+        <button type="submit" class="btn" style="border:0;cursor:pointer">Check - out</button>
+    </form>
+<?php elseif ($row['paymentstatus'] === 'Unpaid'): ?>
+    <form method="POST" action="markpaid.php" style="display:inline">
+        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+        <input type="hidden" name="id" value="<?= e((string)$row['bookingid']) ?>">
+        <button type="submit" class="btn" style="border:0;cursor:pointer">Mark as Paid</button>
+    </form>
+<?php endif; ?>
 
 </div>
 

@@ -2,7 +2,6 @@
 require_once __DIR__ . '/config.php';
 requireAdmin();
 
-// แอดมินยืนยันว่าลูกค้าชำระเงินที่โรงแรมแล้ว: Unpaid -> Upcoming (จ่ายแล้ว)
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: check_orders.php'); exit; }
 verifyCsrf();
 

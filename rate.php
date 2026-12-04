@@ -40,7 +40,6 @@
 </div>
 
 <script>
-    // สคริปต์ทำดาวให้กดได้จริง (Visual only)
     const stars = document.querySelectorAll('.star-rating');
     stars.forEach((star, index) => {
         star.onclick = () => {

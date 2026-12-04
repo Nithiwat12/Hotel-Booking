@@ -145,3 +145,7 @@ Notes
 - Keep `APP_DEBUG=false` in production; real errors go to the Render logs instead of the page.
 - Health check endpoint: `/healthz.php` (does not touch the database).
 - The payment step is still a placeholder (no real gateway).
+
+## Upgrading an existing database
+
+If bookings fail to save after an update, run `database/migrate_guest_info.sql` once in the Neon SQL Editor. The payment step also applies these `ADD COLUMN IF NOT EXISTS` changes automatically.
