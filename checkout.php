@@ -1,16 +1,18 @@
 <?php
 require_once __DIR__ . '/config.php';
 requireAdmin();
-$bookingid = trim((string)($_GET['id'] ?? ''));
+
+// เปลี่ยนสถานะ = ต้องเป็น POST + CSRF เท่านั้น (เดิมเป็นลิงก์ GET ซึ่งถูกหลอกให้กดได้)
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: check_orders.php'); exit; }
+verifyCsrf();
+
+$bookingid = trim((string)($_POST['id'] ?? ''));
 if ($bookingid === '') { http_response_code(400); exit('ไม่พบ booking'); }
-$stmt = $conn->prepare('SELECT bookingid FROM orders WHERE bookingid = ? LIMIT 1');
-$stmt->bind_param('s', $bookingid);
-$stmt->execute();
-if (!$stmt->get_result()->fetch_assoc()) { http_response_code(404); exit('ไม่พบ booking'); }
-$update = $conn->prepare("UPDATE orders SET paymentstatus = 'past' WHERE bookingid = ?");
+
+// เช็คเอาท์ได้เฉพาะออเดอร์ที่จ่ายแล้ว (Upcoming) เท่านั้น
+$update = $conn->prepare("UPDATE orders SET paymentstatus = 'past' WHERE bookingid = ? AND paymentstatus = 'Upcoming'");
 $update->bind_param('s', $bookingid);
 $update->execute();
-header('Location: adminplay.php');
-exit;
-?>
 
+header('Location: check_orders.php');
+exit;

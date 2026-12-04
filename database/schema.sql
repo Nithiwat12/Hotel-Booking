@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS orders (
   totalprice NUMERIC(12,2) NOT NULL CHECK (totalprice >= 0),
   payment VARCHAR(50) NOT NULL,
   paymentstatus VARCHAR(50) NOT NULL DEFAULT 'Unpaid',
+  guest_name VARCHAR(100),
+  guest_email VARCHAR(255),
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CHECK (checkout > checkin)
 );

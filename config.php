@@ -512,6 +512,15 @@ final class DbStatement
             $this->statement
         );
     }
+
+
+    /**
+     * Number of rows changed by the last INSERT / UPDATE / DELETE.
+     */
+    public function affected_rows(): int
+    {
+        return $this->statement->rowCount();
+    }
 }
 
 
