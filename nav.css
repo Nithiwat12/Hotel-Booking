@@ -11,7 +11,6 @@ body {
     padding: 20px 40px;
 }
 
-
 .nav-left {
     display: flex;
     align-items: center;
@@ -25,7 +24,6 @@ body {
     border-radius: 50%;
 }
 
-
 .nav-right {
     display: flex;
     align-items: center;
@@ -37,7 +35,6 @@ body {
     color: black;
     font-size: 18px;
 }
-
 
 .auth-buttons {
     display: flex;

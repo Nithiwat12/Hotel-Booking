@@ -2,8 +2,8 @@
 require_once __DIR__ . '/config.php';
 requireLogin();
 
-const STATUS_UNPAID   = 'Unpaid';
-const STATUS_PAID     = 'Upcoming';
+const STATUS_UNPAID = 'Unpaid';
+const STATUS_PAID = 'Upcoming';
 
 $username = (string)$_SESSION['Username'];
 
@@ -13,15 +13,15 @@ unset($_SESSION['pay_error']);
 $orderId = trim((string)($_GET['order'] ?? ''));
 
 if ($orderId !== '') {
+    // ---- ชำระเงินออเดอร์ที่มีอยู่แล้ว ----
     $stmt = $conn->prepare(
         'SELECT o.bookingid, o.checkin, o.checkout, o.countroom, o.totalprice, o.paymentstatus,
                 r.name, r.roomstyle
          FROM orders o JOIN room r ON r.roomid = o.roomid
          WHERE o.bookingid = ? AND o.username = ? LIMIT 1'
     );
-    $stmt->bind_param('ss', $orderId, $username);
-    $stmt->execute();
-    $order = $stmt->get_result()->fetch_assoc();
+    $stmt->execute([$orderId, $username]);
+    $order = $stmt->fetch();
 
     if (!$order || $order['paymentstatus'] !== STATUS_UNPAID) {
         header('Location: profile.php');
@@ -35,37 +35,43 @@ if ($orderId !== '') {
             "UPDATE orders SET paymentstatus = ?, payment = 'QR Payment'
              WHERE bookingid = ? AND username = ? AND paymentstatus = ?"
         );
-        $paid = STATUS_PAID; $unpaid = STATUS_UNPAID;
-        $upd->bind_param('ssss', $paid, $orderId, $username, $unpaid);
-        $upd->execute();
+        $paid = STATUS_PAID;
+        $unpaid = STATUS_UNPAID;
+        $upd->execute([$paid, $orderId, $username, $unpaid]);
 
-        if ($upd->affected_rows() < 1) {
+        if ($upd->rowCount() < 1) {
             header('Location: profile.php');
             exit;
         }
+
         header('Location: profile.php?booking=paid&tab=upcoming');
         exit;
     }
 
-    $mode        = 'existing';
+    $mode = 'existing';
     $total_price = (float)$order['totalprice'];
-}
-
-else {
+} else {
+    // ---- ชำระเงินจากตะกร้า ----
     $mode = 'cart';
     $id = null;
 
     if (isset($_GET['id'])) {
         $id = filter_var($_GET['id'], FILTER_VALIDATE_INT);
+
         if ($id === false || !isset($_SESSION['cart'][$id])) {
             header('Location: cart.php');
             exit;
         }
+
         $items = [$id => $_SESSION['cart'][$id]];
     } else {
         $items = $_SESSION['cart'];
     }
-    if (!$items) { header('Location: cart.php'); exit; }
+
+    if (!$items) {
+        header('Location: cart.php');
+        exit;
+    }
 
     $selfUrl = 'payment.php' . ($id !== null ? '?id=' . $id : '');
 
@@ -73,9 +79,14 @@ else {
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_payment'])) {
         verifyCsrf();
+
         $payment = $_POST['pay_method'] ?? 'Pay at Hotel';
         $allowed = ['Pay at Hotel', 'QR Payment'];
-        if (!in_array($payment, $allowed, true)) { http_response_code(400); exit('Invalid payment method.'); }
+
+        if (!in_array($payment, $allowed, true)) {
+            http_response_code(400);
+            exit('Invalid payment method.');
+        }
 
         $status = ($payment === 'QR Payment') ? STATUS_PAID : STATUS_UNPAID;
 
@@ -87,69 +98,102 @@ else {
 
         // เรียงห้องตาม roomid เพื่อให้ทุก request ล็อกแถวตามลำดับเดียวกัน (กัน deadlock)
         $lockOrder = $items;
-        uasort($lockOrder, fn($a, $b) => strcmp((string)($a['roomid'] ?? ''), (string)($b['roomid'] ?? '')));
+        uasort(
+            $lockOrder,
+            fn($a, $b) => strcmp((string)($a['roomid'] ?? ''), (string)($b['roomid'] ?? ''))
+        );
 
-        $conn->begin_transaction();
+        $conn->beginTransaction();
+
         try {
             foreach ($lockOrder as $item) {
-                $roomid   = (string)($item['roomid'] ?? '');
-                $amount   = max(1, (int)($item['amount'] ?? 1));
-                $guests   = max(1, (int)($item['guests'] ?? 1));
-                $checkin  = (string)($item['check_in'] ?? '');
+                $roomid = (string)($item['roomid'] ?? '');
+                $amount = max(1, (int)($item['amount'] ?? 1));
+                $guests = max(1, (int)($item['guests'] ?? 1));
+                $checkin = (string)($item['check_in'] ?? '');
                 $checkout = (string)($item['check_out'] ?? '');
+
                 if (!$roomid || !$checkin || !$checkout || $checkout <= $checkin) {
                     throw new RuntimeException('วันที่เข้าพักไม่ถูกต้อง');
                 }
 
+                // ล็อกแถวห้องและตรวจว่ายังมีห้องว่างพอ
                 $stmt = $conn->prepare('SELECT countroom, price FROM room WHERE roomid = ? FOR UPDATE');
-                $stmt->bind_param('s', $roomid);
-                $stmt->execute();
-                $room = $stmt->get_result()->fetch_assoc();
+                $stmt->execute([$roomid]);
+                $room = $stmt->fetch();
+
                 if (!$room || (int)$room['countroom'] < $amount) {
-                    throw new RuntimeException('ห้อง ' . (string)($item['name'] ?? $roomid) . ' ไม่เพียงพอแล้ว');
+                    throw new RuntimeException(
+                        'ห้อง ' . (string)($item['name'] ?? $roomid) . ' ไม่เพียงพอแล้ว'
+                    );
                 }
 
-                $dup = $conn->prepare('SELECT 1 FROM orders WHERE username=? AND roomid=? AND checkin=? AND checkout=? LIMIT 1');
-                $dup->bind_param('ssss', $username, $roomid, $checkin, $checkout);
-                $dup->execute();
-                if ($dup->get_result()->num_rows() > 0) throw new RuntimeException('คุณมีการจองห้อง ' . (string)($item['name'] ?? $roomid) . ' วันที่ ' . $checkin . ' - ' . $checkout . ' อยู่แล้ว');
+                // กันจองซ้ำ (ผู้ใช้เดียวกัน ห้องเดียวกัน วันเดียวกัน)
+                $dup = $conn->prepare(
+                    'SELECT 1 FROM orders
+                     WHERE username = ? AND roomid = ? AND checkin = ? AND checkout = ?
+                     LIMIT 1'
+                );
+                $dup->execute([$username, $roomid, $checkin, $checkout]);
 
-                $phone      = (string)($item['phone'] ?? '');
-                $guestName  = (string)($item['guest_name'] ?? $username);
+                if ($dup->fetchColumn() !== false) {
+                    throw new RuntimeException(
+                        'คุณมีการจองห้อง ' . (string)($item['name'] ?? $roomid) .
+                        ' วันที่ ' . $checkin . ' - ' . $checkout . ' อยู่แล้ว'
+                    );
+                }
+
+                $phone = (string)($item['phone'] ?? '');
+                $guestName = (string)($item['guest_name'] ?? $username);
                 $guestEmail = (string)($item['guest_email'] ?? '');
                 $bookingid = 'BK' . bin2hex(random_bytes(8));
-                $date      = date('Y-m-d');
-                $nights    = max(1, (new DateTime($checkin))->diff(new DateTime($checkout))->days);
-                $price     = (float)$room['price'] * $amount * $nights;
+                $date = date('Y-m-d');
+                $nights = max(1, (new DateTime($checkin))->diff(new DateTime($checkout))->days);
+                $price = (float)$room['price'] * $amount * $nights;
 
-                $ins = $conn->prepare('INSERT INTO orders (bookingid,username,bookingdate,checkin,checkout,countroom,roomid,phone,totalprice,payment,paymentstatus,guest_name,guest_email,guests) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-                $ins->bind_param('sssssissdssssi', $bookingid, $username, $date, $checkin, $checkout, $amount, $roomid, $phone, $price, $payment, $status, $guestName, $guestEmail, $guests);
-                $ins->execute();
+                $ins = $conn->prepare(
+                    'INSERT INTO orders
+                        (bookingid, username, bookingdate, checkin, checkout, countroom, roomid, phone,
+                         totalprice, payment, paymentstatus, guest_name, guest_email, guests)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $ins->execute([
+                    $bookingid, $username, $date, $checkin, $checkout, $amount, $roomid, $phone,
+                    $price, $payment, $status, $guestName, $guestEmail, $guests,
+                ]);
 
                 $upd = $conn->prepare('UPDATE room SET countroom = countroom - ? WHERE roomid = ?');
-                $upd->bind_param('is', $amount, $roomid);
-                $upd->execute();
+                $upd->execute([$amount, $roomid]);
             }
+
             $conn->commit();
         } catch (Throwable $e) {
-            try { $conn->rollback(); } catch (Throwable $r) {}
+            try {
+                $conn->rollBack();
+            } catch (Throwable $r) {
+                // ไม่มี transaction ให้ rollback แล้ว
+            }
+
             error_log('[hotel] booking failed: ' . $e->getMessage());
 
-            $msg = bookingErrorMessage($e) . (appDebug() && !($e instanceof RuntimeException) ? ' [' . $e->getMessage() . ']' : '');
+            $msg = bookingErrorMessage($e) .
+                (appDebug() && !($e instanceof RuntimeException) ? ' [' . $e->getMessage() . ']' : '');
 
             if ($e instanceof RuntimeException) {
-                
                 $_SESSION['cart_error'] = $msg;
                 header('Location: cart.php');
             } else {
-
                 $_SESSION['pay_error'] = $msg;
                 header('Location: ' . $selfUrl);
             }
             exit;
         }
 
-        if ($id !== null) unset($_SESSION['cart'][$id]); else $_SESSION['cart'] = [];
+        if ($id !== null) {
+            unset($_SESSION['cart'][$id]);
+        } else {
+            $_SESSION['cart'] = [];
+        }
         $_SESSION['cart'] = array_values($_SESSION['cart']);
 
         $tab = ($status === STATUS_PAID) ? 'upcoming' : 'unpaid';
@@ -166,10 +210,13 @@ else {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="bs">
-<?php $navActive=''; include __DIR__.'/partials/nav.php'; ?>
+<?php
+$navActive = '';
+include __DIR__ . '/partials/nav.php';
+?>
 <div class="container py-5">
     <div class="card payment-card mx-auto p-4 p-md-5" style="max-width: 700px;">
         <h3 class="fw-bold mb-4 text-center">Checkout</h3>
@@ -183,13 +230,21 @@ else {
             <?php foreach ($items as $it): ?>
             <div class="d-flex justify-content-between border-bottom py-2">
                 <div>
-                    <h6 class="fw-bold mb-1"><?= e((string)$it['name']) ?> <span class="text-muted fw-normal">(<?= e((string)$it['roomstyle']) ?>)</span></h6>
+                    <h6 class="fw-bold mb-1">
+                        <?= e((string)$it['name']) ?>
+                        <span class="text-muted fw-normal">(<?= e((string)$it['roomstyle']) ?>)</span>
+                    </h6>
                     <p class="text-muted small mb-0">
                         <i class="bi bi-calendar"></i> <?= e((string)$it['check_in']) ?> → <?= e((string)$it['check_out']) ?>
                         | <i class="bi bi-door-open"></i> <?= e((string)$it['amount']) ?> ห้อง
                         | <i class="bi bi-people"></i> <?= e((string)($it['guests'] ?? 1)) ?> ท่าน
                     </p>
-                    <p class="text-muted small mb-0"><i class="bi bi-person"></i> <?= e((string)($it['guest_name'] ?? '')) ?> · <?= e((string)($it['guest_email'] ?? '')) ?> · <?= e((string)($it['phone'] ?? '')) ?></p>
+                    <p class="text-muted small mb-0">
+                        <i class="bi bi-person"></i>
+                        <?= e((string)($it['guest_name'] ?? '')) ?>
+                        · <?= e((string)($it['guest_email'] ?? '')) ?>
+                        · <?= e((string)($it['phone'] ?? '')) ?>
+                    </p>
                 </div>
                 <div class="fw-bold">฿<?= e(number_format((float)$it['price'], 2)) ?></div>
             </div>
@@ -268,16 +323,28 @@ else {
 </div>
 <?php if ($mode === 'cart'): ?>
 <script>
-const qr=document.getElementById('qrSection'),btn=document.getElementById('confirmBtn');
-const labels={'QR Payment':'ยืนยันการชำระเงินด้วย QR','Pay at Hotel':'ยืนยันการจอง (จ่ายที่โรงแรม)'};
-function sync(){
-  const r=document.querySelector('input[name="pay_method"]:checked');
-  qr.classList.toggle('d-none',!r||r.value!=='QR Payment');
-  btn.disabled=!r;
-  btn.textContent=r?labels[r.value]:'เลือกวิธีชำระเงิน';
+const qr = document.getElementById('qrSection');
+const btn = document.getElementById('confirmBtn');
+
+const labels = {
+    'QR Payment': 'ยืนยันการชำระเงินด้วย QR',
+    'Pay at Hotel': 'ยืนยันการจอง (จ่ายที่โรงแรม)',
+};
+
+function sync() {
+    const r = document.querySelector('input[name="pay_method"]:checked');
+
+    qr.classList.toggle('d-none', !r || r.value !== 'QR Payment');
+    btn.disabled = !r;
+    btn.textContent = r ? labels[r.value] : 'เลือกวิธีชำระเงิน';
 }
-document.querySelectorAll('input[name="pay_method"]').forEach(r=>r.addEventListener('change',sync));
-sync();addEventListener('pageshow',sync);
+
+document.querySelectorAll('input[name="pay_method"]').forEach((r) => {
+    r.addEventListener('change', sync);
+});
+
+sync();
+addEventListener('pageshow', sync);
 </script>
 <?php endif; ?>
 </body>

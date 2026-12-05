@@ -4,29 +4,44 @@ requireLogin();
 
 $editKey = null;
 $item = [];
+
 if (isset($_GET['edit'])) {
     $k = filter_var($_GET['edit'], FILTER_VALIDATE_INT);
-    if ($k === false || !isset($_SESSION['cart'][$k])) { header('Location: cart.php'); exit; }
+    if ($k === false || !isset($_SESSION['cart'][$k])) {
+        header('Location: cart.php');
+        exit;
+    }
     $editKey = $k;
     $item = $_SESSION['cart'][$k];
     $roomid = (string)$item['roomid'];
 } else {
     $roomid = trim((string)($_GET['id'] ?? ''));
 }
-if ($roomid === '') { http_response_code(400); exit('ไม่พบรหัสห้องพัก'); }
+
+if ($roomid === '') {
+    http_response_code(400);
+    exit('ไม่พบรหัสห้องพัก');
+}
 
 $stmt = $conn->prepare('SELECT * FROM room WHERE roomid = ? LIMIT 1');
-$stmt->bind_param('s', $roomid);
-$stmt->execute();
-$rs = $stmt->get_result()->fetch_assoc();
-if (!$rs) { http_response_code(404); exit('ไม่พบข้อมูลห้องพัก'); }
+$stmt->execute([$roomid]);
+$rs = $stmt->fetch();
+
+if (!$rs) {
+    http_response_code(404);
+    exit('ไม่พบข้อมูลห้องพัก');
+}
 
 $userStmt = $conn->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
 $username = $_SESSION['Username'];
-$userStmt->bind_param('s', $username);
-$userStmt->execute();
-$user = $userStmt->get_result()->fetch_assoc();
-if (!$user) { session_destroy(); header('Location: loginhotel.php'); exit; }
+$userStmt->execute([$username]);
+$user = $userStmt->fetch();
+
+if (!$user) {
+    session_destroy();
+    header('Location: loginhotel.php');
+    exit;
+}
 
 if ((int)$rs['countroom'] <= 0) {
     echo "<script>alert('ห้องเต็มแล้ว'); window.location='main.php';</script>";
@@ -52,17 +67,22 @@ $v = [
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="bs">
-<?php $navActive=''; include __DIR__.'/partials/nav.php'; ?>
+<?php
+$navActive = '';
+include __DIR__ . '/partials/nav.php';
+?>
 <div class="container py-5">
     <div class="card booking-card mx-auto p-4 p-md-5" style="max-width: 850px;">
         <h3 class="fw-bold mb-1"><?= $editKey !== null ? 'Edit Your Booking' : 'Complete Your Booking' ?></h3>
         <p class="text-muted mb-4"><?= e((string)($rs['name'])) ?></p>
 
         <form action="cart.php" method="POST">
-            <?php if ($editKey !== null): ?><input type="hidden" name="edit_key" value="<?= e((string)$editKey) ?>"><?php endif; ?>
+            <?php if ($editKey !== null): ?>
+                <input type="hidden" name="edit_key" value="<?= e((string)$editKey) ?>">
+            <?php endif; ?>
             <input type="hidden" name="roomid" value="<?= e((string)($rs['roomid'])) ?>">
 
             <div class="row g-4">
@@ -89,8 +109,10 @@ $v = [
                     <input type="number" name="amount" value="<?= e($v['amount']) ?>" min="1" max="<?= e((string)((int)$rs['countroom'])) ?>" class="form-control" required>
                 </div>
 
-                <div class="col-12"><h5 class="section-title">Guest Information</h5>
-                    <p class="text-muted small mb-0">แก้ไขได้เฉพาะการจองครั้งนี้ ไม่เปลี่ยนข้อมูลบัญชีของคุณ</p></div>
+                <div class="col-12">
+                    <h5 class="section-title">Guest Information</h5>
+                    <p class="text-muted small mb-0">แก้ไขได้เฉพาะการจองครั้งนี้ ไม่เปลี่ยนข้อมูลบัญชีของคุณ</p>
+                </div>
 
                 <div class="col-12">
                     <label class="form-label">Full Name</label>
@@ -118,17 +140,34 @@ $v = [
     </div>
 </div>
 <script>
-const ci=document.querySelector('[name=check_in]'),co=document.querySelector('[name=check_out]');
-const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const today=new Date();
-ci.min=ymd(today);
-const syncOut=()=>{
-  if(!ci.value){co.min=ymd(today);return}
-  const d=new Date(ci.value+'T00:00:00');d.setDate(d.getDate()+1);
-  co.min=ymd(d);
-  if(co.value&&co.value<=ci.value)co.value='';
+const ci = document.querySelector('[name=check_in]');
+const co = document.querySelector('[name=check_out]');
+
+const ymd = (d) =>
+    d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+
+const today = new Date();
+ci.min = ymd(today);
+
+const syncOut = () => {
+    if (!ci.value) {
+        co.min = ymd(today);
+        return;
+    }
+
+    const d = new Date(ci.value + 'T00:00:00');
+    d.setDate(d.getDate() + 1);
+    co.min = ymd(d);
+
+    if (co.value && co.value <= ci.value) {
+        co.value = '';
+    }
 };
-ci.addEventListener('change',syncOut);syncOut();
+
+ci.addEventListener('change', syncOut);
+syncOut();
 </script>
 </body>
 </html>

@@ -7,10 +7,13 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="bs">
-<?php $navActive=''; include __DIR__.'/partials/nav.php'; ?>
+<?php
+$navActive = '';
+include __DIR__ . '/partials/nav.php';
+?>
 <div class="container py-5 text-center">
     <div class="rating-card mx-auto" style="max-width: 550px;">
         <i class="bi bi-check-circle-fill success-icon"></i>
@@ -44,8 +47,11 @@
     stars.forEach((star, index) => {
         star.onclick = () => {
             stars.forEach((s, i) => {
-                if(i <= index) s.classList.add('active');
-                else s.classList.remove('active');
+                if (i <= index) {
+                    s.classList.add('active');
+                } else {
+                    s.classList.remove('active');
+                }
             });
         };
     });

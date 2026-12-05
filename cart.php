@@ -48,10 +48,14 @@ if (isset($_POST['add_to_cart'])) {
     }
 
     $roomStmt = $conn->prepare('SELECT roomid,name,price,countroom,countuser,roomstyle,picture FROM room WHERE roomid = ? LIMIT 1');
-    $roomStmt->bind_param('s', $roomid);
-    $roomStmt->execute();
-    $room = $roomStmt->get_result()->fetch_assoc();
-    if (!$room) { http_response_code(404); exit('Room not found.'); }
+    $roomStmt->execute([$roomid]);
+    $room = $roomStmt->fetch();
+
+    if (!$room) {
+        http_response_code(404);
+        exit('Room not found.');
+    }
+
     if ((int)$room['countroom'] < $amount) {
         cartFail('จำนวนห้องว่างไม่พอ (เหลือ ' . (int)$room['countroom'] . ' ห้อง)', $back);
     }
@@ -63,9 +67,8 @@ if (isset($_POST['add_to_cart'])) {
 
     $uName = (string)$_SESSION['Username'];
     $acctStmt = $conn->prepare('SELECT username, email, phone FROM users WHERE username = ? LIMIT 1');
-    $acctStmt->bind_param('s', $uName);
-    $acctStmt->execute();
-    $acct = $acctStmt->get_result()->fetch_assoc() ?: [];
+    $acctStmt->execute([$uName]);
+    $acct = $acctStmt->fetch() ?: [];
 
     $guestName  = trim((string)($_POST['full_name'] ?? '')) ?: (string)($acct['username'] ?? '');
     $guestEmail = trim((string)($_POST['email'] ?? ''))     ?: (string)($acct['email'] ?? '');
@@ -120,18 +123,23 @@ if (isset($_GET['remove'])) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="bs">
-<?php $navActive='cart'; include __DIR__.'/partials/nav.php'; ?>
+<?php
+$navActive = 'cart';
+include __DIR__ . '/partials/nav.php';
+?>
 <div class="container py-5">
     <div class="row">
         <div class="col-lg-8">
             <h4 class="fw-bold mb-4"><i class="bi bi-cart3 me-2"></i>Shopping Cart (<?= e((string)(count($_SESSION['cart']))) ?>)</h4>
             <p class="text-muted small fw-bold text-uppercase mb-3">Pending Payment</p>
-            <?php if ($cartError !== ''): ?><div class="alert alert-danger"><?= e($cartError) ?></div><?php endif; ?>
+            <?php if ($cartError !== ''): ?>
+                <div class="alert alert-danger"><?= e($cartError) ?></div>
+            <?php endif; ?>
 
-            <?php if(empty($_SESSION['cart'])): ?>
+            <?php if (empty($_SESSION['cart'])): ?>
                 <div class="text-center py-5 bg-white rounded-4 shadow-sm">
                     <i class="bi bi-cart-x fs-1 text-muted"></i>
                     <p class="mt-3">Your cart is empty</p>
@@ -139,16 +147,16 @@ if (isset($_GET['remove'])) {
                 </div>
 
             <?php else: ?>
-                <?php foreach($_SESSION['cart'] as $key => $item):
-                    $checkin  = new DateTime($item['check_in']);
+                <?php foreach ($_SESSION['cart'] as $key => $item): ?>
+                    <?php
+                    $checkin = new DateTime($item['check_in']);
                     $checkout = new DateTime($item['check_out']);
                     $interval = $checkin->diff($checkout);
-                    $nights   = max(1, $interval->days);
-
+                    $nights = max(1, $interval->days);
                     ?>
                 <div class="card cart-item-card shadow-sm p-3 mb-3">
                     <div class="d-flex">
-                       <img src="<?= e((string)($item['picture'])) ?>" class="hotel-thumb">
+                        <img src="<?= e((string)($item['picture'])) ?>" class="hotel-thumb">
                         <div class="ms-3 flex-grow-1">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
@@ -158,7 +166,10 @@ if (isset($_GET['remove'])) {
                                 <span class="badge badge-unpaid">Unpaid</span>
                             </div>
                             <div class="d-flex flex-wrap gap-3 text-muted small mb-2">
-                                <span><i class="bi bi-calendar-event me-1"></i> <?= e((string)($item['check_in'])) ?> → <?= e((string)($item['check_out'])) ?></span>
+                                <span>
+                                    <i class="bi bi-calendar-event me-1"></i>
+                                    <?= e((string)($item['check_in'])) ?> → <?= e((string)($item['check_out'])) ?>
+                                </span>
                                 <span><i class="bi bi-moon me-1"></i> <?= e((string)($nights)) ?> คืน</span>
                                 <span><i class="bi bi-door-open me-1"></i> <?= e((string)($item['amount'])) ?> ห้อง</span>
                                 <span><i class="bi bi-people me-1"></i> <?= e((string)($item['guests'] ?? $item['countuser'])) ?> ท่าน</span>
@@ -170,8 +181,14 @@ if (isset($_GET['remove'])) {
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <a href="payment.php?id=<?= e((string)($key)) ?>" class="btn btn-dark btn-sm rounded-3 px-3">Pay Now</a>
-                                    <a href="booking.php?edit=<?= e((string)($key)) ?>" class="btn btn-outline-secondary btn-sm rounded-3 px-3 ms-1"><i class="bi bi-pencil"></i> Edit</a>
-                                    <a href="?remove=<?= e((string)($key)) ?>" class="btn btn-link text-danger text-decoration-none btn-sm ms-2"><i class="bi bi-trash"></i> Remove</a>
+                                    <a href="booking.php?edit=<?= e((string)($key)) ?>"
+                                       class="btn btn-outline-secondary btn-sm rounded-3 px-3 ms-1">
+                                        <i class="bi bi-pencil"></i> Edit
+                                    </a>
+                                    <a href="?remove=<?= e((string)($key)) ?>"
+                                       class="btn btn-link text-danger text-decoration-none btn-sm ms-2">
+                                        <i class="bi bi-trash"></i> Remove
+                                    </a>
                                 </div>
                                 <h5 class="fw-bold mb-0 text-dark">฿<?= e((string)(number_format($item['price'], 2))) ?></h5>
                             </div>
@@ -199,7 +216,10 @@ if (isset($_GET['remove'])) {
                     <h5 class="fw-bold mb-0">Total Price</h5>
                     <h4 class="fw-bold mb-0">฿<?= e((string)(number_format($total, 2))) ?></h4>
                 </div>
-                <a href="payment.php" class="btn btn-pay w-100 fw-bold mb-3<?= empty($_SESSION['cart']) ? ' disabled' : '' ?>">Pay All Unpaid (฿<?= e((string)(number_format($total, 2))) ?>)</a>
+                <a href="payment.php"
+                   class="btn btn-pay w-100 fw-bold mb-3<?= empty($_SESSION['cart']) ? ' disabled' : '' ?>">
+                    Pay All Unpaid (฿<?= e((string)(number_format($total, 2))) ?>)
+                </a>
                 <p class="text-center small text-muted">Or pay items individually</p>
                 <a href="main.php" class="btn btn-outline-secondary w-100 py-2 border-0">Continue Shopping</a>
             </div>

@@ -43,25 +43,13 @@ function loadEnvFile(string $path): void
     }
 
     foreach ($lines as $line) {
-
         $line = trim($line);
 
-        if ($line === '') {
+        if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) {
             continue;
         }
 
-        if (str_starts_with($line, '#')) {
-            continue;
-        }
-
-        if (!str_contains($line, '=')) {
-            continue;
-        }
-
-        [$key, $value] = explode('=', $line, 2);
-
-        $key = trim($key);
-        $value = trim($value);
+        [$key, $value] = array_map('trim', explode('=', $line, 2));
 
         if ($key === '') {
             continue;
@@ -148,11 +136,10 @@ function withNeonEndpointPassword(
 
 function buildPdoDsn(): array
 {
-    $databaseUrl = env('DATABASE_URL');
+    $databaseUrl = trim((string)env('DATABASE_URL'));
+    $endpointId = null;
 
-    if ($databaseUrl !== null && trim($databaseUrl) !== '') {
-        $databaseUrl = trim($databaseUrl);
-
+    if ($databaseUrl !== '') {
         if (
             !str_starts_with($databaseUrl, 'postgresql://') &&
             !str_starts_with($databaseUrl, 'postgres://')
@@ -192,11 +179,12 @@ function buildPdoDsn(): array
             $pass = stripNeonEndpointPasswordPrefix($pass);
         }
 
+        $upperPass = strtoupper($pass);
         if (
             $pass === '' ||
-            str_contains(strtoupper($pass), 'YOUR_PASSWORD') ||
-            str_contains(strtoupper($pass), 'YOUR_NEON_PASSWORD') ||
-            str_contains(strtoupper($pass), 'CHANGE_ME')
+            str_contains($upperPass, 'YOUR_PASSWORD') ||
+            str_contains($upperPass, 'YOUR_NEON_PASSWORD') ||
+            str_contains($upperPass, 'CHANGE_ME')
         ) {
             throw new RuntimeException(
                 'DATABASE_URL does not contain a real database password. ' .
@@ -204,262 +192,30 @@ function buildPdoDsn(): array
             );
         }
 
-        $query = [];
-        if (!empty($parts['query'])) {
-            parse_str((string)$parts['query'], $query);
-        }
-
-        $sslmode = isset($query['sslmode']) && is_string($query['sslmode'])
-            ? strtolower($query['sslmode'])
-            : 'require';
-
-        $allowedSslModes = [
-            'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'
-        ];
-
-        if (!in_array($sslmode, $allowedSslModes, true)) {
-            $sslmode = 'require';
-        }
-
-        $dsn =
-            'pgsql:' .
-            'host=' . $host . ';' .
-            'port=' . $port . ';' .
-            'dbname=' . $db . ';' .
-            'sslmode=' . $sslmode;
-
-        return [
-            $dsn,
-            $user,
-            $pass,
-            $endpointId,
-        ];
+        parse_str((string)($parts['query'] ?? ''), $query);
+        $sslmode = is_string($query['sslmode'] ?? null) ? $query['sslmode'] : '';
+        $defaultSslMode = 'require';
+    } else {
+        $host = (string)env('PGHOST', env('DB_HOST', 'localhost'));
+        $port = (string)env('PGPORT', env('DB_PORT', '5432'));
+        $db = (string)env('PGDATABASE', env('DB_NAME', 'hotel'));
+        $user = (string)env('PGUSER', env('DB_USER', 'postgres'));
+        $pass = (string)env('PGPASSWORD', env('DB_PASS', ''));
+        $sslmode = (string)env('PGSSLMODE', '');
+        $defaultSslMode = 'prefer';
     }
 
-    $host = env('PGHOST', env('DB_HOST', 'localhost'));
-    $port = env('PGPORT', env('DB_PORT', '5432'));
-    $db = env('PGDATABASE', env('DB_NAME', 'hotel'));
-    $user = env('PGUSER', env('DB_USER', 'postgres'));
-    $pass = env('PGPASSWORD', env('DB_PASS', ''));
-    $sslmode = strtolower((string)env('PGSSLMODE', 'prefer'));
-
-    $allowedSslModes = [
-        'disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'
-    ];
-
-    if (!in_array($sslmode, $allowedSslModes, true)) {
-        $sslmode = 'prefer';
+    $sslmode = strtolower($sslmode);
+    if (!in_array($sslmode, ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'], true)) {
+        $sslmode = $defaultSslMode;
     }
-
-    $dsn =
-        'pgsql:' .
-        'host=' . $host . ';' .
-        'port=' . $port . ';' .
-        'dbname=' . $db . ';' .
-        'sslmode=' . $sslmode;
 
     return [
-        $dsn,
-        (string)$user,
-        (string)$pass,
-        null,
+        "pgsql:host=$host;port=$port;dbname=$db;sslmode=$sslmode",
+        $user,
+        $pass,
+        $endpointId,
     ];
-}
-
-final class DbResult
-{
-    private array $rows;
-
-    private int $index = 0;
-
-    public function __construct(PDOStatement $statement)
-    {
-        $this->rows = $statement->fetchAll(
-            PDO::FETCH_BOTH
-        );
-    }
-
-    public function fetch_assoc(): array|false
-    {
-        if (!isset($this->rows[$this->index])) {
-            return false;
-        }
-
-        $row = $this->rows[$this->index++];
-
-        $assoc = [];
-
-        foreach ($row as $key => $value) {
-
-            if (is_string($key)) {
-                $assoc[$key] = $value;
-            }
-        }
-
-        return $assoc;
-    }
-
-    public function fetch_array(): array|false
-    {
-        if (!isset($this->rows[$this->index])) {
-            return false;
-        }
-
-        return $this->rows[$this->index++];
-    }
-
-    public function num_rows(): int
-    {
-        return count($this->rows);
-    }
-}
-
-final class DbStatement
-{
-    private PDOStatement $statement;
-
-    private array $bound = [];
-
-    public function __construct(
-        PDO $pdo,
-        string $sql
-    ) {
-        $this->statement = $pdo->prepare($sql);
-
-        if ($this->statement === false) {
-            throw new RuntimeException(
-                'Failed to prepare SQL statement.'
-            );
-        }
-    }
-
-    public function bind_param(
-        string $types,
-        &...$vars
-    ): void {
-
-        foreach ($vars as $i => &$value) {
-
-            $type = $types[$i] ?? 's';
-
-            $pdoType = match ($type) {
-
-                'i' => PDO::PARAM_INT,
-
-                'b' => PDO::PARAM_BOOL,
-
-                default => PDO::PARAM_STR,
-            };
-
-            $this->statement->bindValue(
-                $i + 1,
-                $value,
-                $pdoType
-            );
-
-            $this->bound[$i + 1] = $value;
-        }
-    }
-
-    public function execute(
-        ?array $params = null
-    ): bool {
-
-        if ($params === null) {
-            return $this->statement->execute();
-        }
-
-        return $this->statement->execute($params);
-    }
-
-    public function get_result(): DbResult
-    {
-        return new DbResult(
-            $this->statement
-        );
-    }
-
-    public function affected_rows(): int
-    {
-        return $this->statement->rowCount();
-    }
-}
-
-final class DbConnection
-{
-    private PDO $pdo;
-
-    private ?string $lastError = null;
-
-    public function __construct(PDO $pdo)
-    {
-        $this->pdo = $pdo;
-    }
-
-    public function prepare(
-        string $sql
-    ): DbStatement {
-
-        return new DbStatement(
-            $this->pdo,
-            $sql
-        );
-    }
-
-    public function query(
-        string $sql
-    ): DbResult|bool {
-
-        try {
-
-            $stmt = $this->pdo->query($sql);
-
-            if ($stmt === false) {
-                return false;
-            }
-
-            return new DbResult($stmt);
-
-        } catch (Throwable $e) {
-
-            $this->lastError =
-                $e->getMessage();
-
-            return false;
-        }
-    }
-
-    public function begin_transaction(): bool
-    {
-        return $this->pdo->beginTransaction();
-    }
-
-    public function commit(): bool
-    {
-        return $this->pdo->commit();
-    }
-
-    public function rollback(): bool
-    {
-        return $this->pdo->rollBack();
-    }
-
-    public function quote(
-        string $value
-    ): string {
-
-        return $this->pdo->quote($value);
-    }
-
-    public function error(): string
-    {
-        return $this->lastError ?? '';
-    }
-
-    public function pdo(): PDO
-    {
-        return $this->pdo;
-    }
 }
 
 try {
@@ -482,7 +238,7 @@ try {
     ];
 
     try {
-        $pdo = new PDO(
+        $conn = new PDO(
             $dsn,
             $user,
             $pass,
@@ -505,7 +261,7 @@ try {
         );
 
         try {
-            $pdo = new PDO(
+            $conn = new PDO(
                 $dsn,
                 $user,
                 $fallbackPassword,
@@ -520,8 +276,6 @@ try {
             );
         }
     }
-
-    $conn = new DbConnection($pdo);
 
 } catch (Throwable $e) {
 
@@ -545,59 +299,11 @@ try {
     );
 }
 
-function db_query(
-    DbConnection $conn,
-    string $sql
-): DbResult|bool {
-
-    return $conn->query($sql);
-}
-
-function db_fetch_assoc(
-    DbResult $result
-): array|false {
-
-    return $result->fetch_assoc();
-}
-
-function db_fetch_array(
-    DbResult $result
-): array|false {
-
-    return $result->fetch_array();
-}
-
-function db_num_rows(
-    DbResult $result
-): int {
-
-    return $result->num_rows();
-}
-
-function db_error(
-    DbConnection $conn
-): string {
-
-    return $conn->error();
-}
-
-function db_escape(
-    DbConnection $conn,
-    string $value
-): string {
-
-    return str_replace(
-        "'",
-        "''",
-        $value
-    );
-}
-
-function ensureSchema(DbConnection $conn): void
+function ensureSchema(PDO $conn): void
 {
     // เช็คจาก information_schema ก่อน (อ่านอย่างเดียว ไม่ล็อกตาราง)
     // รัน ALTER TABLE เฉพาะเมื่อ column ยังขาดจริง
-    $chk = $conn->pdo()->query(
+    $chk = $conn->query(
         "SELECT COUNT(*) FROM information_schema.columns
          WHERE table_schema = current_schema() AND table_name = 'orders'
            AND column_name IN ('guest_name','guest_email','guests')"
@@ -606,7 +312,7 @@ function ensureSchema(DbConnection $conn): void
         return;
     }
 
-    $conn->pdo()->exec(
+    $conn->exec(
         'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_name VARCHAR(100);' .
         'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(255);' .
         'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guests INTEGER NOT NULL DEFAULT 1;'
