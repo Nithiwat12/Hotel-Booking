@@ -595,6 +595,17 @@ function db_escape(
 
 function ensureSchema(DbConnection $conn): void
 {
+    // เช็คจาก information_schema ก่อน (อ่านอย่างเดียว ไม่ล็อกตาราง)
+    // รัน ALTER TABLE เฉพาะเมื่อ column ยังขาดจริง
+    $chk = $conn->pdo()->query(
+        "SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = current_schema() AND table_name = 'orders'
+           AND column_name IN ('guest_name','guest_email','guests')"
+    );
+    if ((int)$chk->fetchColumn() >= 3) {
+        return;
+    }
+
     $conn->pdo()->exec(
         'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_name VARCHAR(100);' .
         'ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(255);' .

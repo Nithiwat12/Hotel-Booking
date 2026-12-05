@@ -85,9 +85,13 @@ else {
             error_log('[hotel] ensureSchema failed: ' . $e->getMessage());
         }
 
+        // เรียงห้องตาม roomid เพื่อให้ทุก request ล็อกแถวตามลำดับเดียวกัน (กัน deadlock)
+        $lockOrder = $items;
+        uasort($lockOrder, fn($a, $b) => strcmp((string)($a['roomid'] ?? ''), (string)($b['roomid'] ?? '')));
+
         $conn->begin_transaction();
         try {
-            foreach ($items as $item) {
+            foreach ($lockOrder as $item) {
                 $roomid   = (string)($item['roomid'] ?? '');
                 $amount   = max(1, (int)($item['amount'] ?? 1));
                 $guests   = max(1, (int)($item['guests'] ?? 1));
