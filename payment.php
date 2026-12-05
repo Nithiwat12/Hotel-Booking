@@ -134,8 +134,18 @@ else {
         } catch (Throwable $e) {
             try { $conn->rollback(); } catch (Throwable $r) {}
             error_log('[hotel] booking failed: ' . $e->getMessage());
-            $_SESSION['pay_error'] = bookingErrorMessage($e) . (appDebug() && !($e instanceof RuntimeException) ? ' [' . $e->getMessage() . ']' : '');
-            header('Location: ' . $selfUrl);
+
+            $msg = bookingErrorMessage($e) . (appDebug() && !($e instanceof RuntimeException) ? ' [' . $e->getMessage() . ']' : '');
+
+            if ($e instanceof RuntimeException) {
+                
+                $_SESSION['cart_error'] = $msg;
+                header('Location: cart.php');
+            } else {
+
+                $_SESSION['pay_error'] = $msg;
+                header('Location: ' . $selfUrl);
+            }
             exit;
         }
 
