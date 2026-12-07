@@ -6,6 +6,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
 
     $roomid = trim((string)($_POST['roomid'] ?? ''));
+
+    // Delete a room only when it has no booking history.
+    if (isset($_POST['delete'])) {
+        if ($roomid === '') {
+            http_response_code(400);
+            exit('Room ID is required.');
+        }
+
+        $checkStmt = $conn->prepare(
+            'SELECT COUNT(*) FROM orders WHERE roomid = ?'
+        );
+        $checkStmt->execute([$roomid]);
+
+        if ((int)$checkStmt->fetchColumn() > 0) {
+            header('Location: edit_room.php?error=room_has_bookings');
+            exit;
+        }
+
+        try {
+            $deleteStmt = $conn->prepare('DELETE FROM room WHERE roomid = ?');
+            $deleteStmt->execute([$roomid]);
+
+            if ($deleteStmt->rowCount() === 0) {
+                header('Location: edit_room.php?error=room_not_found');
+                exit;
+            }
+        } catch (PDOException $e) {
+            // The foreign-key constraint is the final protection against
+            // deleting a room that is referenced by an order.
+            header('Location: edit_room.php?error=room_has_bookings');
+            exit;
+        }
+
+        header('Location: edit_room.php?deleted=1');
+        exit;
+    }
+
     $floor = trim((string)($_POST['floor'] ?? ''));
     $roomstyle = trim((string)($_POST['roomstyle'] ?? ''));
     $roomdetail = trim((string)($_POST['roomdetail'] ?? ''));
@@ -56,11 +93,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $q = trim((string)($_GET['q'] ?? ''));
 if ($q !== '') {
+    // Escape LIKE wildcards supplied by the user before adding contains wildcards.
     $like = '%' . addcslashes($q, '\\%_') . '%';
     $stmt = $conn->prepare(
-        'SELECT * FROM room
-         WHERE roomid ILIKE ? OR name ILIKE ? OR roomstyle ILIKE ? OR floor ILIKE ?
-         ORDER BY roomid'
+        "SELECT * FROM room
+         WHERE roomid ILIKE ? ESCAPE '\\'
+            OR name ILIKE ? ESCAPE '\\'
+            OR roomstyle ILIKE ? ESCAPE '\\'
+            OR floor ILIKE ? ESCAPE '\\'
+         ORDER BY roomid"
     );
     $stmt->execute([$like, $like, $like, $like]);
     $result = $stmt;
@@ -103,6 +144,7 @@ if ($q !== '') {
         input {
             width: 100%;
             padding: 5px;
+            box-sizing: border-box;
         }
 
         button {
@@ -115,6 +157,16 @@ if ($q !== '') {
 
         button:hover {
             background: #ff6a00;
+        }
+
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            margin-top: 5px;
+        }
+
+        .delete-btn:hover {
+            background: #b02a37;
         }
 
         .back-btn {
@@ -147,12 +199,35 @@ if ($q !== '') {
         .back-btn:hover {
             background: #cc6200;
         }
+
+        .message {
+            width: 95%;
+            margin: 10px auto;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #28a745;
+        }
+
+        .error {
+            color: #ff6b6b;
+        }
     </style>
 </head>
 
 <body>
     <h2>จัดการข้อมูลห้องพัก</h2>
     <a href="adminplay.php" class="back-btn">← play back</a>
+
+    <?php if (isset($_GET['deleted'])): ?>
+        <p class="message success">ลบห้องพักเรียบร้อยแล้ว</p>
+    <?php elseif (($_GET['error'] ?? '') === 'room_has_bookings'): ?>
+        <p class="message error">ไม่สามารถลบห้องนี้ได้ เนื่องจากมีประวัติการจอง</p>
+    <?php elseif (($_GET['error'] ?? '') === 'room_not_found'): ?>
+        <p class="message error">ไม่พบห้องพักที่ต้องการลบ</p>
+    <?php endif; ?>
 
     <form method="get" class="search-bar">
         <input type="search" name="q" value="<?= e($q) ?>" placeholder="ค้นหาห้อง: Room ID / ชื่อ / Style / ชั้น">
@@ -172,7 +247,7 @@ if ($q !== '') {
             <th>Star</th>
             <th>Picture</th>
             <th>Name</th>
-            <th>Update</th>
+            <th>Actions</th>
         </tr>
 
         <!-- เพิ่มห้องใหม่ -->
@@ -200,18 +275,24 @@ if ($q !== '') {
             <form method="post">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <tr>
-                <td><input name="roomid" value="<?= e((string)($row['roomid'])) ?>" readonly></td>
-                <td><input name="floor" value="<?= e((string)($row['floor'])) ?>"></td>
-                <td><input name="roomstyle" value="<?= e((string)($row['roomstyle'])) ?>"></td>
-                <td><input name="roomdetail" value="<?= e((string)($row['roomdetail'])) ?>"></td>
-                <td><input name="price" value="<?= e((string)($row['price'])) ?>"></td>
-                <td><input name="countroom" value="<?= e((string)($row['countroom'])) ?>"></td>
-                <td><input name="countuser" value="<?= e((string)($row['countuser'])) ?>"></td>
-                <td><input name="star" value="<?= e((string)($row['star'])) ?>"></td>
-                <td><input name="picture" value="<?= e((string)($row['picture'])) ?>"></td>
-                <td><input name="name" value="<?= e((string)($row['name'])) ?>"></td>
+                    <td><input name="roomid" value="<?= e((string)$row['roomid']) ?>" readonly></td>
+                    <td><input name="floor" value="<?= e((string)$row['floor']) ?>"></td>
+                    <td><input name="roomstyle" value="<?= e((string)$row['roomstyle']) ?>"></td>
+                    <td><input name="roomdetail" value="<?= e((string)$row['roomdetail']) ?>"></td>
+                    <td><input name="price" value="<?= e((string)$row['price']) ?>"></td>
+                    <td><input name="countroom" value="<?= e((string)$row['countroom']) ?>"></td>
+                    <td><input name="countuser" value="<?= e((string)$row['countuser']) ?>"></td>
+                    <td><input name="star" value="<?= e((string)$row['star']) ?>"></td>
+                    <td><input name="picture" value="<?= e((string)$row['picture']) ?>"></td>
+                    <td><input name="name" value="<?= e((string)$row['name']) ?>"></td>
                     <td>
-                        <button name="update">Update</button>
+                        <button type="submit" name="update">Update</button>
+                        <button
+                            type="submit"
+                            name="delete"
+                            class="delete-btn"
+                            onclick="return confirm('คุณต้องการลบห้องพักนี้ใช่หรือไม่?');"
+                        >Delete</button>
                     </td>
                 </tr>
             </form>
