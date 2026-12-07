@@ -2,7 +2,19 @@
 require_once __DIR__ . '/config.php';
 requireAdmin();
 
-$result = $conn->query('SELECT * FROM orders ORDER BY bookingdate DESC, created_at DESC');
+$q = trim((string)($_GET['q'] ?? ''));
+if ($q !== '') {
+    $like = '%' . addcslashes($q, '\\%_') . '%';
+    $stmt = $conn->prepare(
+        'SELECT * FROM orders
+         WHERE bookingid ILIKE ? OR roomid ILIKE ? OR username ILIKE ? OR guest_name ILIKE ?
+         ORDER BY bookingdate DESC, created_at DESC'
+    );
+    $stmt->execute([$like, $like, $like, $like]);
+    $result = $stmt;
+} else {
+    $result = $conn->query('SELECT * FROM orders ORDER BY bookingdate DESC, created_at DESC');
+}
 ?>
 
 <!DOCTYPE html>
@@ -76,6 +88,36 @@ $result = $conn->query('SELECT * FROM orders ORDER BY bookingdate DESC, created_
             text-decoration: none;
         }
 
+        .search-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .search-bar input {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 20px;
+            border: 0;
+            font-size: 15px;
+        }
+
+        .search-bar button {
+            border: 0;
+            cursor: pointer;
+        }
+
+        .search-bar a {
+            color: #ff7a00;
+            align-self: center;
+        }
+
+        .empty {
+            color: #aaa;
+            text-align: center;
+            padding: 30px;
+        }
+
         .btn:hover {
             background: #ff7a00;
         }
@@ -89,7 +131,14 @@ $result = $conn->query('SELECT * FROM orders ORDER BY bookingdate DESC, created_
     </div>
 
     <div class="container">
-        <?php while ($row = $result->fetch()): ?>
+        <form method="get" class="search-bar">
+            <input type="search" name="q" value="<?= e($q) ?>" placeholder="ค้นหาจาก Order ID / ชื่อผู้จอง (Username หรือชื่อแขก) / Room ID">
+            <button type="submit" class="btn">ค้นหา</button>
+            <?php if ($q !== ''): ?><a href="check_orders.php">ล้างการค้นหา</a><?php endif; ?>
+        </form>
+
+        <?php $found = 0; ?>
+        <?php while ($row = $result->fetch()): $found++; ?>
             <div class="card">
                 <div class="row">
                     <div>
@@ -146,6 +195,9 @@ $result = $conn->query('SELECT * FROM orders ORDER BY bookingdate DESC, created_
                 </div>
             </div>
         <?php endwhile; ?>
+        <?php if ($found === 0): ?>
+            <div class="empty">ไม่พบรายการจอง<?= $q !== '' ? ' ที่ตรงกับ "' . e($q) . '"' : '' ?></div>
+        <?php endif; ?>
     </div>
 </body>
 </html>

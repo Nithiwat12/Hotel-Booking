@@ -161,6 +161,7 @@ include __DIR__ . '/partials/nav.php';
                                 <div class="booking-item d-flex justify-content-between align-items-center">
                                     <div>
                                         <h6 class="fw-bold mb-1"><?= e((string)($item['name'])) ?></h6>
+                                        <p class="small mb-1 text-secondary"><i class="bi bi-hash"></i> Booking ID: <span class="fw-semibold"><?= e((string)($item['bookingid'])) ?></span></p>
                                         <p class="text-muted small mb-0">
                                             <i class="bi bi-calendar"></i> <?= e((string)($item['checkin'])) ?>
                                             |
@@ -194,6 +195,7 @@ include __DIR__ . '/partials/nav.php';
                                 <div class="booking-item d-flex justify-content-between align-items-center border-start border-success border-4">
                                     <div>
                                         <h6 class="fw-bold mb-1"><?= e((string)($item['name'])) ?></h6>
+                                        <p class="small mb-1 text-secondary"><i class="bi bi-hash"></i> Booking ID: <span class="fw-semibold"><?= e((string)($item['bookingid'])) ?></span></p>
                                         <p class="text-muted small mb-0">
                                             <i class="bi bi-calendar-check"></i> <?= e((string)($item['checkin'])) ?>
                                             |
@@ -222,6 +224,7 @@ include __DIR__ . '/partials/nav.php';
                                 <div class="booking-item d-flex justify-content-between align-items-center border-start border-secondary border-4 opacity-75">
                                     <div>
                                         <h6 class="fw-bold mb-1 text-muted"><?= e((string)($item['name'])) ?></h6>
+                                        <p class="small mb-1 text-muted"><i class="bi bi-hash"></i> Booking ID: <span class="fw-semibold"><?= e((string)($item['bookingid'])) ?></span></p>
                                         <p class="text-muted small mb-0">
                                             <i class="bi bi-calendar-check"></i> <?= e((string)($item['checkin'])) ?>
                                             |

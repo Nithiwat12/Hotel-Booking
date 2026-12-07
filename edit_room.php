@@ -54,7 +54,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$result = $conn->query('SELECT * FROM room ORDER BY roomid');
+$q = trim((string)($_GET['q'] ?? ''));
+if ($q !== '') {
+    $like = '%' . addcslashes($q, '\\%_') . '%';
+    $stmt = $conn->prepare(
+        'SELECT * FROM room
+         WHERE roomid ILIKE ? OR name ILIKE ? OR roomstyle ILIKE ? OR floor ILIKE ?
+         ORDER BY roomid'
+    );
+    $stmt->execute([$like, $like, $like, $like]);
+    $result = $stmt;
+} else {
+    $result = $conn->query('SELECT * FROM room ORDER BY roomid');
+}
 ?>
 
 <html>
@@ -116,6 +128,22 @@ $result = $conn->query('SELECT * FROM room ORDER BY roomid');
             font-weight: bold;
         }
 
+        .search-bar {
+            width: 95%;
+            margin: 0 auto 15px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .search-bar input {
+            flex: 1;
+        }
+
+        .search-bar a {
+            color: orange;
+            align-self: center;
+        }
+
         .back-btn:hover {
             background: #cc6200;
         }
@@ -125,6 +153,12 @@ $result = $conn->query('SELECT * FROM room ORDER BY roomid');
 <body>
     <h2>จัดการข้อมูลห้องพัก</h2>
     <a href="adminplay.php" class="back-btn">← play back</a>
+
+    <form method="get" class="search-bar">
+        <input type="search" name="q" value="<?= e($q) ?>" placeholder="ค้นหาห้อง: Room ID / ชื่อ / Style / ชั้น">
+        <button type="submit">ค้นหา</button>
+        <?php if ($q !== ''): ?><a href="edit_room.php">ล้างการค้นหา</a><?php endif; ?>
+    </form>
 
     <table border="1">
         <tr>
